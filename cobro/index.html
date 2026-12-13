@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Cobro comida</title>
+<style>
+  :root { --rojo:#e1001a; --verde:#1a9b47; --verdeclaro:#dff5e6; --gris:#666; --borde:#ddd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; font-size:18px; background:#f4f4f4; color:#111; }
+  header { position:sticky; top:0; z-index:5; background:var(--rojo); color:#fff; padding:10px 12px 8px; }
+  header h1 { margin:0; font-size:20px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #yo { font-size:14px; background:rgba(255,255,255,.2); border:0; color:#fff; border-radius:14px; padding:4px 10px; }
+  .resumen { display:flex; gap:6px; margin-top:6px; font-size:14px; flex-wrap:wrap; }
+  .resumen span { background:rgba(255,255,255,.18); border-radius:10px; padding:3px 8px; }
+  .resumen b { font-size:16px; }
+  #platos { font-size:13px; margin-top:4px; opacity:.95; }
+  .barra { position:sticky; top:var(--alto-cab,110px); z-index:4; background:#f4f4f4; padding:8px 10px; }
+  #buscar { width:100%; font-size:18px; padding:10px 12px; border:2px solid var(--borde); border-radius:10px; }
+  .filtros { display:flex; gap:6px; margin-top:6px; }
+  .filtros button { flex:1; font-size:15px; padding:8px 4px; border:2px solid var(--borde); background:#fff; border-radius:10px; }
+  .filtros button.on { border-color:var(--rojo); color:var(--rojo); font-weight:700; }
+  #lista { padding:0 10px 120px; }
+  .p { display:flex; align-items:center; gap:10px; background:#fff; border:2px solid var(--borde); border-radius:12px; padding:10px; margin-bottom:8px; }
+  .p.pagado { background:var(--verdeclaro); border-color:var(--verde); }
+  .p.sel { border-color:var(--rojo); box-shadow:0 0 0 2px var(--rojo) inset; }
+  .p input[type=checkbox] { width:30px; height:30px; flex:none; accent-color:var(--rojo); }
+  .p .info { flex:1; min-width:0; }
+  .p .nom { font-weight:700; font-size:19px; }
+  .p .det { font-size:14px; color:var(--gris); margin-top:2px; }
+  .p.pagado .det { color:#185c30; }
+  .plato { display:inline-block; font-size:14px; font-weight:700; padding:2px 8px; border-radius:8px; margin-top:4px; border:0; }
+  .pl0 { background:#ffe2c2; color:#7a3d00; } .pl1 { background:#d9f2c9; color:#2d5a12; }
+  .pl2 { background:#fff2a8; color:#6b5600; } .pl3 { background:#d6e8ff; color:#123f7a; }
+  .btn { font-size:17px; font-weight:700; border:0; border-radius:10px; padding:12px 14px; }
+  .cobrar { background:var(--rojo); color:#fff; flex:none; }
+  .ok { background:var(--verde); color:#fff; flex:none; padding:8px 10px; font-size:15px; }
+  #pie { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#fff; border-top:2px solid var(--borde); padding:10px; display:none; gap:8px; align-items:center; }
+  #pie.on { display:flex; }
+  #pie .txt { flex:1; font-size:16px; }
+  .gris { background:#e6e6e6; color:#222; }
+  .capa { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10; display:none; align-items:flex-end; justify-content:center; }
+  .capa.on { display:flex; }
+  .hoja { background:#fff; width:100%; max-width:560px; border-radius:16px 16px 0 0; padding:16px; max-height:92vh; overflow:auto; }
+  .hoja h2 { margin:0 0 8px; font-size:20px; }
+  .quien { border:2px solid var(--borde); border-radius:10px; padding:6px 10px; margin-bottom:10px; }
+  .quien div { display:flex; justify-content:space-between; align-items:center; padding:5px 0; gap:6px; }
+  .quien select { font-size:15px; padding:4px; border-radius:8px; }
+  .aviso { background:#fff6d6; border-radius:8px; padding:6px 10px; font-size:15px; margin-bottom:10px; }
+  .cuenta { display:grid; grid-template-columns:1fr auto; gap:8px 10px; align-items:center; font-size:20px; }
+  .cuenta .grande { font-size:30px; font-weight:800; text-align:right; }
+  #entrega { font-size:30px; font-weight:800; width:150px; text-align:right; padding:6px 8px; border:3px solid var(--rojo); border-radius:10px; }
+  .rapidos { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .rapidos button { flex:1 0 22%; font-size:17px; padding:10px 0; border-radius:10px; border:2px solid var(--borde); background:#fff; font-weight:700; }
+  #cambio.mal { color:var(--rojo); font-size:20px; }
+  #cambio.bien { color:var(--verde); }
+  .acciones { display:flex; gap:8px; margin-top:14px; }
+  .acciones .btn { flex:1; }
+  #bPagado { background:var(--verde); color:#fff; font-size:22px; }
+  #bPagado:disabled { background:#9ccfae; }
+  #estado { position:fixed; bottom:8px; right:8px; z-index:7; font-size:12px; padding:3px 8px; border-radius:10px; background:#333; color:#fff; opacity:.8; }
+  #estado.mal { background:var(--rojo); opacity:1; }
+  #toast { position:fixed; top:40%; left:50%; transform:translateX(-50%); z-index:20; background:#222; color:#fff; padding:14px 18px; border-radius:12px; font-size:18px; display:none; max-width:90%; text-align:center; }
+  .entrar { padding:20px; max-width:420px; margin:40px auto; background:#fff; border-radius:16px; }
+  .entrar label { display:block; margin:12px 0 4px; font-weight:700; }
+  .entrar input { width:100%; font-size:20px; padding:10px; border:2px solid var(--borde); border-radius:10px; }
+  .entrar .btn { width:100%; margin-top:16px; background:var(--rojo); color:#fff; }
+  .prueba { background:#222; color:#ffd54a; text-align:center; font-size:13px; padding:3px; }
+  .vacio { text-align:center; color:var(--gris); padding:30px 10px; }
+</style>
+</head>
+<body>
+
+<div id="pantallaEntrar" class="entrar" style="display:none">
+  <h2 style="margin-top:0">Cobro de la comida</h2>
+  <label for="inNombre">Tu nombre</label>
+  <input id="inNombre" autocomplete="off" placeholder="Ej.: María José">
+  <label for="inClave">Clave</label>
+  <input id="inClave" autocapitalize="off" autocorrect="off" autocomplete="off">
+  <button class="btn" id="bEntrar">Entrar</button>
+  <p id="errEntrar" style="color:var(--rojo)"></p>
+</div>
+
+<div id="app" style="display:none">
+  <div id="bandaPrueba" class="prueba" style="display:none">MODO PRUEBA · los datos solo se guardan en este móvil</div>
+  <header id="cab">
+    <h1>Cobro comida <button id="yo"></button></h1>
+    <div class="resumen">
+      <span>Pagados <b id="rPag">0</b>/<b id="rTot">0</b></span>
+      <span>Recaudado <b id="rDin">0 €</b></span>
+      <span>Faltan <b id="rFal">0</b></span>
+    </div>
+    <div id="platos"></div>
+  </header>
+  <div class="barra" id="barra">
+    <input id="buscar" type="search" placeholder="🔍 Buscar nombre…" autocomplete="off">
+    <div class="filtros">
+      <button data-f="pend" class="on">Sin pagar</button>
+      <button data-f="pag">Pagados</button>
+      <button data-f="todos">Todos</button>
+      <button id="bAnadir" style="flex:0 0 auto;padding:8px 12px">+ Añadir</button>
+    </div>
+  </div>
+  <div id="lista"></div>
+  <div id="pie">
+    <div class="txt"><b id="pieN">0</b> marcados · <b id="pieT">0 €</b></div>
+    <button class="btn gris" id="bQuitar">Quitar</button>
+    <button class="btn cobrar" id="bCobrarSel">Cobrar</button>
+  </div>
+</div>
+
+<div class="capa" id="capaCobro">
+  <div class="hoja">
+    <h2 id="tCobro">Cobrar</h2>
+    <div class="aviso">👉 <b>Pregunta qué plato pidió</b> y comprueba que coincide.</div>
+    <div class="quien" id="quien"></div>
+    <div class="cuenta">
+      <div>Total</div><div class="grande" id="cTotal">0 €</div>
+      <div>Nos da</div><div style="text-align:right"><input id="entrega" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div>Cambio</div><div class="grande" id="cambio">–</div>
+    </div>
+    <div class="rapidos" id="rapidos"></div>
+    <div class="acciones">
+      <button class="btn gris" id="bCancelar">Cancelar</button>
+      <button class="btn" id="bPagado" disabled>✔ PAGADO</button>
+    </div>
+  </div>
+</div>
+
+<div class="capa" id="capaAnadir">
+  <div class="hoja">
+    <h2>Añadir persona</h2>
+    <div class="entrar" style="margin:0;padding:0">
+      <label for="nNombre">Nombre</label>
+      <input id="nNombre" autocomplete="off">
+      <label for="nPlato">Plato</label>
+      <select id="nPlato" style="width:100%;font-size:18px;padding:10px;border-radius:10px"></select>
+    </div>
+    <div class="acciones">
+      <button class="btn gris" id="bAnCancelar">Cancelar</button>
+      <button class="btn cobrar" id="bAnOk" style="flex:1">Añadir</button>
+    </div>
+  </div>
+</div>
+
+<div id="estado">…</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var PLATOS = ['Pollo a la brasa', 'Arroz con verduras', 'Arroz con pollo', 'Menú infantil'];
+  var CORTO = { 'Pollo a la brasa': 'Pollo brasa', 'Arroz con verduras': 'Arroz verduras', 'Arroz con pollo': 'Arroz pollo', 'Menú infantil': 'Infantil' };
+  var personas = [], precios = {}, filtro = 'pend', marcados = {}, enCobro = [], ocupado = false;
+  var yo = localStorage.getItem('cobro_yo') || '', clave = localStorage.getItem('cobro_clave') || '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Conexión: Apps Script real o modo prueba ----------
+  var EXEC = 'https://script.google.com/macros/s/AKfycbw8XNRuoVrS1IYPT8B6vMulRYJbYR3CISldMJZD_wwNHb-maCbQ-JIcw8zNGIqkLOqg/exec';
+  var real = typeof google !== 'undefined' && google.script && google.script.run;
+  function llamar(fn, args) {
+    return new Promise(function (ok, ko) {
+      if (real) {
+        var r = google.script.run.withSuccessHandler(ok).withFailureHandler(ko);
+        r[fn].apply(r, [clave].concat(args || []));
+      } else {
+        if (EXEC) {
+          fetch(EXEC, { method: 'POST', body: JSON.stringify({ fn: fn, args: [clave].concat(args || []) }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j.ok) ok(j.r); else ko(new Error(j.e)); }, ko);
+          return;
+        }
+        try { ok(prueba[fn].apply(null, [clave].concat(args || []))); } catch (e) { ko(e); }
+      }
+    });
+  }
+  var prueba = (function () {
+    var P = { 'Pollo a la brasa': 30, 'Arroz con verduras': 30, 'Arroz con pollo': 30, 'Menú infantil': 15 };
+    function carga() {
+      var d = JSON.parse(localStorage.getItem('cobro_prueba') || 'null');
+      if (!d) {
+        d = [];
+        var nombres = ['Ana García', 'Pepito Pérez', 'Mengano López', 'Susana Ruiz', 'Juan Martínez', 'Lucía Sánchez', 'Pedro Gómez', 'Carmen Navarro', 'Antonio Molina', 'Rosa Jiménez', 'Niño Pérez', 'Isabel Ortega'];
+        nombres.forEach(function (n, i) { d.push({ id: String(i + 1), nombre: n, plato: PLATOS[n.indexOf('Niño') === 0 ? 3 : i % 3], pagado: false, cobrador: '', hora: '', entrego: '', cambio: '', grupo: '' }); });
+      }
+      return d;
+    }
+    function guarda(d) { localStorage.setItem('cobro_prueba', JSON.stringify(d)); }
+    function chk(c) { if (String(c) !== '2026') throw new Error('CLAVE'); }
+    function datos(c) { chk(c); return { personas: carga(), precios: P }; }
+    return {
+      datos: datos,
+      pagar: function (c, ids, cob, ent) {
+        chk(c); var d = carga(); var sel = ids.map(function (id) { return d.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
+        var ya = sel.filter(function (p) { return p.pagado; });
+        if (ya.length) { var r = datos(c); r.error = 'Ya estaba pagado: ' + ya.map(function (p) { return p.nombre + ' (cobró ' + p.cobrador + ')'; }).join(', '); return r; }
+        var tot = sel.reduce(function (s, p) { return s + P[p.plato]; }, 0);
+        var h = new Date().toTimeString().slice(0, 5);
+        sel.forEach(function (p, i) { p.pagado = true; p.cobrador = cob; p.hora = h; p.entrego = i ? '' : String(ent || tot); p.cambio = i ? '' : String((ent || tot) - tot); p.grupo = sel.length > 1 ? 'Paga ' + sel[0].nombre + ' por ' + sel.length + ' (' + tot + ' €)' : ''; });
+        guarda(d); return datos(c);
+      },
+      deshacer: function (c, id) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) { p.pagado = false; p.cobrador = p.hora = p.entrego = p.cambio = p.grupo = ''; } }); guarda(d); return datos(c); },
+      cambiarPlato: function (c, id, pl) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) p.plato = pl; }); guarda(d); return datos(c); },
+      anadir: function (c, n, pl) { chk(c); var d = carga(); d.push({ id: String(d.length + 100), nombre: n, plato: pl, pagado: false, cobrador: '', hora: '', entrego: '', cambio: '', grupo: '' }); guarda(d); return datos(c); }
+    };
+  })();
+
+  // ---------- Utilidades ----------
+  function eur(n) { return (Math.round(n * 100) / 100).toLocaleString('es-ES') + ' €'; }
+  function sinTildes(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function precio(p) { return Number(precios[p.plato]) || 0; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function toast(t, ms) { var x = $('toast'); x.textContent = t; x.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { x.style.display = 'none'; }, ms || 2500); }
+  function estado(t, mal) { var e = $('estado'); e.textContent = t; e.className = mal ? 'mal' : ''; }
+  function porId(id) { for (var i = 0; i < personas.length; i++) if (personas[i].id === id) return personas[i]; return null; }
+
+  // ---------- Entrada ----------
+  function entrar() {
+    $('pantallaEntrar').style.display = 'none';
+    $('app').style.display = 'block';
+    $('bandaPrueba').style.display = (real || EXEC) ? 'none' : 'block';
+    $('yo').textContent = '👤 ' + yo;
+    ajustaCab();
+    refrescar();
+    setInterval(function () { if (!document.hidden) refrescar(); }, 3000);
+  }
+  function pideEntrada(msg) {
+    $('app').style.display = 'none';
+    $('pantallaEntrar').style.display = 'block';
+    $('inNombre').value = yo; $('inClave').value = '';
+    $('errEntrar').textContent = msg || '';
+  }
+  $('bEntrar').onclick = function () {
+    var n = $('inNombre').value.trim(), c = $('inClave').value.trim();
+    if (!n) { $('errEntrar').textContent = 'Escribe tu nombre.'; return; }
+    clave = c;
+    llamar('datos').then(function (d) {
+      yo = n; localStorage.setItem('cobro_yo', yo); localStorage.setItem('cobro_clave', clave);
+      aplicar(d); entrar();
+    }, function (e) { $('errEntrar').textContent = /CLAVE/.test(e && e.message) ? 'Clave incorrecta.' : 'No hay conexión. Prueba otra vez.'; });
+  };
+  $('yo').onclick = function () { if (confirm('¿Cambiar de persona que cobra?')) { localStorage.removeItem('cobro_clave'); location.reload(); } };
+
+  // ---------- Datos ----------
+  var pidiendo = false;
+  function refrescar() {
+    if (pidiendo) return; pidiendo = true;
+    llamar('datos').then(function (d) { pidiendo = false; aplicar(d); estado('✓ al día ' + new Date().toTimeString().slice(0, 8)); },
+      function (e) { pidiendo = false; if (/CLAVE/.test(e && e.message)) { pideEntrada('Clave incorrecta.'); return; } estado('⚠ Sin conexión, reintentando…', true); });
+  }
+  function aplicar(d) {
+    personas = d.personas || []; precios = d.precios || precios;
+    Object.keys(marcados).forEach(function (id) { var p = porId(id); if (!p || p.pagado) delete marcados[id]; });
+    if (enCobro.length) {
+      var pagadoYa = enCobro.map(porId).filter(function (p) { return p && p.pagado; });
+      if (pagadoYa.length && !ocupado) { cerrarCobro(); toast('⚠ ' + pagadoYa[0].nombre + ' acaba de pagar con ' + pagadoYa[0].cobrador, 4000); }
+    }
+    pintar();
+  }
+
+  // ---------- Pintar ----------
+  function pintar() {
+    var pag = personas.filter(function (p) { return p.pagado; });
+    $('rPag').textContent = pag.length; $('rTot').textContent = personas.length;
+    $('rFal').textContent = personas.length - pag.length;
+    $('rDin').textContent = eur(pag.reduce(function (s, p) { return s + precio(p); }, 0));
+    $('platos').textContent = PLATOS.map(function (pl) { return CORTO[pl] + ': ' + personas.filter(function (p) { return p.plato === pl; }).length; }).join(' · ');
+
+    var q = sinTildes($('buscar').value.trim());
+    var vis = personas.filter(function (p) {
+      if (filtro === 'pend' && p.pagado) return false;
+      if (filtro === 'pag' && !p.pagado) return false;
+      return !q || sinTildes(p.nombre).indexOf(q) >= 0;
+    }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+
+    var L = $('lista'); L.textContent = '';
+    if (!vis.length) L.appendChild(el('div', 'vacio', personas.length ? 'No hay nadie con ese filtro.' : 'Cargando lista…'));
+    vis.forEach(function (p) {
+      var f = el('div', 'p' + (p.pagado ? ' pagado' : '') + (marcados[p.id] ? ' sel' : ''));
+      if (!p.pagado) {
+        var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!marcados[p.id];
+        c.setAttribute('aria-label', 'Marcar ' + p.nombre);
+        c.onchange = function () { if (c.checked) marcados[p.id] = 1; else delete marcados[p.id]; pintar(); };
+        f.appendChild(c);
+      }
+      var i = el('div', 'info');
+      i.appendChild(el('div', 'nom', (p.pagado ? '✅ ' : '') + p.nombre));
+      var pl = el('span', 'plato pl' + Math.max(0, PLATOS.indexOf(p.plato)), (p.plato || '¿plato?') + ' · ' + eur(precio(p)));
+      i.appendChild(pl);
+      if (p.pagado) i.appendChild(el('div', 'det', 'Pagado ' + p.hora + ' · cobró ' + p.cobrador + (p.grupo ? ' · ' + p.grupo : '')));
+      f.appendChild(i);
+      if (p.pagado) {
+        var u = el('button', 'btn gris', 'Deshacer'); u.style.cssText = 'font-size:13px;padding:8px';
+        u.onclick = function () { deshacerPago(p); };
+        f.appendChild(u);
+      } else {
+        var b = el('button', 'btn cobrar', 'Cobrar');
+        b.onclick = function () { abrirCobro([p.id].concat(Object.keys(marcados))); };
+        f.appendChild(b);
+      }
+      L.appendChild(f);
+    });
+
+    var ids = Object.keys(marcados);
+    $('pie').classList.toggle('on', ids.length > 0);
+    $('pieN').textContent = ids.length;
+    $('pieT').textContent = eur(ids.reduce(function (s, id) { var p = porId(id); return s + (p ? precio(p) : 0); }, 0));
+  }
+
+  // ---------- Cobro ----------
+  function abrirCobro(ids) {
+    enCobro = ids.filter(function (id, k) { return ids.indexOf(id) === k && porId(id) && !porId(id).pagado; });
+    if (!enCobro.length) return;
+    var Q = $('quien'); Q.textContent = '';
+    enCobro.forEach(function (id) {
+      var p = porId(id), fila = el('div');
+      fila.appendChild(el('b', null, p.nombre));
+      var s = document.createElement('select');
+      PLATOS.forEach(function (pl) { var o = el('option', null, pl); o.value = pl; if (pl === p.plato) o.selected = true; s.appendChild(o); });
+      if (PLATOS.indexOf(p.plato) < 0) { var o = el('option', null, p.plato || '¿?'); o.value = p.plato; o.selected = true; s.appendChild(o); }
+      s.onchange = function () {
+        ocupado = true;
+        llamar('cambiarPlato', [p.id, s.value]).then(function (d) { ocupado = false; aplicar(d); recalcular(); toast('Plato cambiado'); }, function () { ocupado = false; toast('No se pudo cambiar el plato'); });
+      };
+      fila.appendChild(s);
+      Q.appendChild(fila);
+    });
+    $('tCobro').textContent = enCobro.length > 1 ? 'Cobrar a ' + enCobro.length + ' personas juntas' : 'Cobrar';
+    $('entrega').value = '';
+    $('capaCobro').classList.add('on');
+    recalcular();
+  }
+  function totalCobro() { return enCobro.reduce(function (s, id) { var p = porId(id); return s + (p ? precio(p) : 0); }, 0); }
+  function recalcular() {
+    var t = totalCobro(), e = parseFloat(String($('entrega').value).replace(',', '.'));
+    $('cTotal').textContent = eur(t);
+    var c = $('cambio');
+    if (isNaN(e)) { c.textContent = '–'; c.className = 'grande'; $('bPagado').disabled = true; }
+    else if (e < t) { c.textContent = 'Faltan ' + eur(t - e); c.className = 'grande mal'; $('bPagado').disabled = true; }
+    else { c.textContent = eur(e - t); c.className = 'grande bien'; $('bPagado').disabled = false; }
+    var R = $('rapidos'); R.textContent = '';
+    var ops = [t]; [10, 20, 50, 100, 200].forEach(function (b) { var v = Math.ceil(t / b) * b; if (v > t && ops.indexOf(v) < 0) ops.push(v); });
+    ops.sort(function (a, b) { return a - b; }).slice(0, 4).forEach(function (v, k) {
+      var b = el('button', null, k === 0 ? 'Justo' : eur(v));
+      b.onclick = function () { $('entrega').value = v; recalcular(); };
+      R.appendChild(b);
+    });
+  }
+  $('entrega').oninput = recalcular;
+  function cerrarCobro() { $('capaCobro').classList.remove('on'); enCobro = []; }
+  $('bCancelar').onclick = cerrarCobro;
+  $('bPagado').onclick = function () {
+    var e = parseFloat(String($('entrega').value).replace(',', '.'));
+    if (isNaN(e) || e < totalCobro()) return;
+    var ids = enCobro.slice(), cambio = e - totalCobro();
+    $('bPagado').disabled = true; ocupado = true;
+    llamar('pagar', [ids, yo, e]).then(function (d) {
+      ocupado = false;
+      if (d.error) { aplicar(d); cerrarCobro(); toast('⚠ ' + d.error, 5000); return; }
+      ids.forEach(function (id) { delete marcados[id]; });
+      cerrarCobro(); aplicar(d);
+      $('buscar').value = ''; pintar();
+      toast('✅ Pagado' + (cambio > 0 ? ' · Cambio ' + eur(cambio) : ''), 3000);
+    }, function () { ocupado = false; $('bPagado').disabled = false; toast('⚠ No se guardó. Revisa la conexión y pulsa otra vez.', 4000); });
+  };
+
+  function deshacerPago(p) {
+    if (!confirm('¿Quitar el pago de ' + p.nombre + '?' + (p.grupo ? '\n(Solo se quita a esta persona: ' + p.grupo + ')' : ''))) return;
+    llamar('deshacer', [p.id]).then(function (d) { aplicar(d); toast('Pago quitado'); }, function () { toast('No se pudo. Revisa la conexión.'); });
+  }
+
+  // ---------- Selección y filtros ----------
+  $('bQuitar').onclick = function () { marcados = {}; pintar(); };
+  $('bCobrarSel').onclick = function () { abrirCobro(Object.keys(marcados)); };
+  $('buscar').oninput = pintar;
+  Array.prototype.forEach.call(document.querySelectorAll('.filtros button[data-f]'), function (b) {
+    b.onclick = function () {
+      filtro = b.getAttribute('data-f');
+      Array.prototype.forEach.call(document.querySelectorAll('.filtros button[data-f]'), function (x) { x.classList.toggle('on', x === b); });
+      pintar();
+    };
+  });
+
+  // ---------- Añadir ----------
+  PLATOS.forEach(function (pl) { var o = el('option', null, pl); o.value = pl; $('nPlato').appendChild(o); });
+  $('bAnadir').onclick = function () { $('nNombre').value = $('buscar').value; $('capaAnadir').classList.add('on'); $('nNombre').focus(); };
+  $('bAnCancelar').onclick = function () { $('capaAnadir').classList.remove('on'); };
+  $('bAnOk').onclick = function () {
+    var n = $('nNombre').value.trim(); if (!n) return;
+    llamar('anadir', [n, $('nPlato').value]).then(function (d) { $('capaAnadir').classList.remove('on'); aplicar(d); toast('Añadido: ' + n); }, function () { toast('No se pudo añadir.'); });
+  };
+
+  function ajustaCab() { document.documentElement.style.setProperty('--alto-cab', $('cab').offsetHeight + 'px'); }
+  window.addEventListener('resize', ajustaCab);
+
+  // ---------- Arranque ----------
+  if (yo && clave) {
+    llamar('datos').then(function (d) { aplicar(d); entrar(); }, function (e) { pideEntrada(/CLAVE/.test(e && e.message) ? 'Clave incorrecta.' : 'No hay conexión. Prueba otra vez.'); });
+  } else pideEntrada((real || EXEC) ? '' : 'Modo prueba: la clave es 2026.');
+})();
+</script>
+</body>
+</html>
