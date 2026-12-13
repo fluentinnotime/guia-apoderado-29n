@@ -67,6 +67,14 @@
   .entrar input { width:100%; font-size:20px; padding:10px; border:2px solid var(--borde); border-radius:10px; }
   .entrar .btn { width:100%; margin-top:16px; background:var(--rojo); color:#fff; }
   .prueba { background:#222; color:#ffd54a; text-align:center; font-size:13px; padding:3px; }
+  .p.debe { border-color:#e67e00; box-shadow:0 0 0 2px #e67e00 inset; }
+  .debeTag { display:inline-block; background:#ffe1c4; color:#8a3b00; font-weight:800; padding:3px 8px; border-radius:8px; margin-top:4px; font-size:16px; }
+  .botones { display:flex; flex-direction:column; gap:6px; flex:none; }
+  .naranja { background:#e67e00; color:#fff; }
+  #lDebe { display:none; margin-top:12px; padding:10px; border:2px solid #e67e00; border-radius:10px; background:#fff4e8; font-size:17px; font-weight:700; }
+  #lDebe input { width:26px; height:26px; vertical-align:middle; margin-right:8px; accent-color:#e67e00; }
+  #rDebSpan { cursor:pointer; }
+  #rDebSpan.hay { background:#e67e00; }
   .vacio { text-align:center; color:var(--gris); padding:30px 10px; }
 </style>
 </head>
@@ -90,6 +98,7 @@
       <span>Pagados <b id="rPag">0</b>/<b id="rTot">0</b></span>
       <span>Recaudado <b id="rDin">0 €</b></span>
       <span>Faltan <b id="rFal">0</b></span>
+      <span id="rDebSpan">Debemos <b id="rDeb">0 €</b></span>
     </div>
     <div id="platos"></div>
   </header>
@@ -99,6 +108,7 @@
       <button data-f="pend" class="on">Sin pagar</button>
       <button data-f="pag">Pagados</button>
       <button data-f="todos">Todos</button>
+      <button data-f="debe">⏳ Cambio</button>
       <button id="bAnadir" style="flex:0 0 auto;padding:8px 12px">+ Añadir</button>
     </div>
   </div>
@@ -120,6 +130,7 @@
       <div>Nos da</div><div style="text-align:right"><input id="entrega" type="number" inputmode="decimal" min="0" step="any"></div>
       <div>Cambio</div><div class="grande" id="cambio">–</div>
     </div>
+    <label id="lDebe"><input type="checkbox" id="cDebe">⏳ No tengo cambio ahora: <span id="tDebe">se lo debemos</span></label>
     <div class="rapidos" id="rapidos"></div>
     <div class="acciones">
       <button class="btn gris" id="bCancelar">Cancelar</button>
@@ -191,16 +202,17 @@
     function datos(c) { chk(c); return { personas: carga(), precios: P }; }
     return {
       datos: datos,
-      pagar: function (c, ids, cob, ent) {
+      debeCambio: function (c, id, n) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) p.debe = Number(n) > 0 ? Number(n) : 0; }); guarda(d); return datos(c); },
+      pagar: function (c, ids, cob, ent, deb) {
         chk(c); var d = carga(); var sel = ids.map(function (id) { return d.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
         var ya = sel.filter(function (p) { return p.pagado; });
         if (ya.length) { var r = datos(c); r.error = 'Ya estaba pagado: ' + ya.map(function (p) { return p.nombre + ' (cobró ' + p.cobrador + ')'; }).join(', '); return r; }
         var tot = sel.reduce(function (s, p) { return s + P[p.plato]; }, 0);
         var h = new Date().toTimeString().slice(0, 5);
-        sel.forEach(function (p, i) { p.pagado = true; p.cobrador = cob; p.hora = h; p.entrego = i ? '' : String(ent || tot); p.cambio = i ? '' : String((ent || tot) - tot); p.grupo = sel.length > 1 ? 'Paga ' + sel[0].nombre + ' por ' + sel.length + ' (' + tot + ' €)' : ''; });
+        sel.forEach(function (p, i) { p.pagado = true; p.cobrador = cob; p.hora = h; p.entrego = i ? '' : String(ent || tot); p.cambio = i ? '' : String((ent || tot) - tot); p.grupo = sel.length > 1 ? 'Paga ' + sel[0].nombre + ' por ' + sel.length + ' (' + tot + ' €)' : ''; p.debe = !i && deb > 0 ? deb : 0; });
         guarda(d); return datos(c);
       },
-      deshacer: function (c, id) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) { p.pagado = false; p.cobrador = p.hora = p.entrego = p.cambio = p.grupo = ''; } }); guarda(d); return datos(c); },
+      deshacer: function (c, id) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) { p.pagado = false; p.cobrador = p.hora = p.entrego = p.cambio = p.grupo = ''; p.debe = 0; } }); guarda(d); return datos(c); },
       cambiarPlato: function (c, id, pl) { chk(c); var d = carga(); d.forEach(function (p) { if (p.id === id) p.plato = pl; }); guarda(d); return datos(c); },
       anadir: function (c, n, pl) { chk(c); var d = carga(); d.push({ id: String(d.length + 100), nombre: n, plato: pl, pagado: false, cobrador: '', hora: '', entrego: '', cambio: '', grupo: '' }); guarda(d); return datos(c); }
     };
@@ -265,19 +277,23 @@
     $('rPag').textContent = pag.length; $('rTot').textContent = personas.length;
     $('rFal').textContent = personas.length - pag.length;
     $('rDin').textContent = eur(pag.reduce(function (s, p) { return s + precio(p); }, 0));
+    var deb = personas.filter(function (p) { return p.debe > 0; });
+    $('rDeb').textContent = eur(deb.reduce(function (s, p) { return s + p.debe; }, 0)) + (deb.length ? ' (' + deb.length + ')' : '');
+    $('rDebSpan').classList.toggle('hay', deb.length > 0);
     $('platos').textContent = PLATOS.map(function (pl) { return CORTO[pl] + ': ' + personas.filter(function (p) { return p.plato === pl; }).length; }).join(' · ');
 
     var q = sinTildes($('buscar').value.trim());
     var vis = personas.filter(function (p) {
       if (filtro === 'pend' && p.pagado) return false;
       if (filtro === 'pag' && !p.pagado) return false;
+      if (filtro === 'debe' && !(p.debe > 0)) return false;
       return !q || sinTildes(p.nombre).indexOf(q) >= 0;
     }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
 
     var L = $('lista'); L.textContent = '';
     if (!vis.length) L.appendChild(el('div', 'vacio', personas.length ? 'No hay nadie con ese filtro.' : 'Cargando lista…'));
     vis.forEach(function (p) {
-      var f = el('div', 'p' + (p.pagado ? ' pagado' : '') + (marcados[p.id] ? ' sel' : ''));
+      var f = el('div', 'p' + (p.pagado ? ' pagado' : '') + (p.debe > 0 ? ' debe' : '') + (marcados[p.id] ? ' sel' : ''));
       if (!p.pagado) {
         var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!marcados[p.id];
         c.setAttribute('aria-label', 'Marcar ' + p.nombre);
@@ -288,12 +304,24 @@
       i.appendChild(el('div', 'nom', (p.pagado ? '✅ ' : '') + p.nombre));
       var pl = el('span', 'plato pl' + Math.max(0, PLATOS.indexOf(p.plato)), (p.plato || '¿plato?') + ' · ' + eur(precio(p)));
       i.appendChild(pl);
+      if (p.debe > 0) i.appendChild(el('div', 'debeTag', '⏳ Le debemos ' + eur(p.debe) + ' de cambio'));
       if (p.pagado) i.appendChild(el('div', 'det', 'Pagado ' + p.hora + ' · cobró ' + p.cobrador + (p.grupo ? ' · ' + p.grupo : '')));
       f.appendChild(i);
       if (p.pagado) {
+        var bx = el('div', 'botones');
+        if (p.debe > 0) {
+          var dv = el('button', 'btn naranja', 'Devuelto ✔'); dv.style.cssText = 'font-size:14px;padding:10px 8px';
+          dv.onclick = function () { cambioDevuelto(p); };
+          bx.appendChild(dv);
+        } else {
+          var db = el('button', 'btn gris', 'Le debemos…'); db.style.cssText = 'font-size:13px;padding:8px';
+          db.onclick = function () { apuntarDeuda(p); };
+          bx.appendChild(db);
+        }
         var u = el('button', 'btn gris', 'Deshacer'); u.style.cssText = 'font-size:13px;padding:8px';
         u.onclick = function () { deshacerPago(p); };
-        f.appendChild(u);
+        bx.appendChild(u);
+        f.appendChild(bx);
       } else {
         var b = el('button', 'btn cobrar', 'Cobrar');
         b.onclick = function () { abrirCobro([p.id].concat(Object.keys(marcados))); };
@@ -328,6 +356,7 @@
     });
     $('tCobro').textContent = enCobro.length > 1 ? 'Cobrar a ' + enCobro.length + ' personas juntas' : 'Cobrar';
     $('entrega').value = '';
+    $('cDebe').checked = false;
     $('capaCobro').classList.add('on');
     recalcular();
   }
@@ -339,6 +368,10 @@
     if (isNaN(e)) { c.textContent = '–'; c.className = 'grande'; $('bPagado').disabled = true; }
     else if (e < t) { c.textContent = 'Faltan ' + eur(t - e); c.className = 'grande mal'; $('bPagado').disabled = true; }
     else { c.textContent = eur(e - t); c.className = 'grande bien'; $('bPagado').disabled = false; }
+    var hayCambio = !isNaN(e) && e > t;
+    $('lDebe').style.display = hayCambio ? 'block' : 'none';
+    if (!hayCambio) $('cDebe').checked = false;
+    $('tDebe').textContent = hayCambio ? 'le debemos ' + eur(e - t) : 'se lo debemos';
     var R = $('rapidos'); R.textContent = '';
     var ops = [t]; [10, 20, 50, 100, 200].forEach(function (b) { var v = Math.ceil(t / b) * b; if (v > t && ops.indexOf(v) < 0) ops.push(v); });
     ops.sort(function (a, b) { return a - b; }).slice(0, 4).forEach(function (v, k) {
@@ -354,16 +387,34 @@
     var e = parseFloat(String($('entrega').value).replace(',', '.'));
     if (isNaN(e) || e < totalCobro()) return;
     var ids = enCobro.slice(), cambio = e - totalCobro();
+    var debe = $('cDebe').checked && cambio > 0 ? cambio : 0;
     $('bPagado').disabled = true; ocupado = true;
-    llamar('pagar', [ids, yo, e]).then(function (d) {
+    llamar('pagar', [ids, yo, e, debe]).then(function (d) {
       ocupado = false;
       if (d.error) { aplicar(d); cerrarCobro(); toast('⚠ ' + d.error, 5000); return; }
       ids.forEach(function (id) { delete marcados[id]; });
       cerrarCobro(); aplicar(d);
       $('buscar').value = ''; pintar();
-      toast('✅ Pagado' + (cambio > 0 ? ' · Cambio ' + eur(cambio) : ''), 3000);
+      if (debe > 0) {
+        var pg = porId(ids[0]);
+        if (pg && !(pg.debe > 0)) { llamar('debeCambio', [ids[0], debe]).then(aplicar, function () {}); }
+        toast('✅ Pagado · ⏳ Le debemos ' + eur(debe), 4000);
+      } else toast('✅ Pagado' + (cambio > 0 ? ' · Cambio ' + eur(cambio) : ''), 3000);
     }, function () { ocupado = false; $('bPagado').disabled = false; toast('⚠ No se guardó. Revisa la conexión y pulsa otra vez.', 4000); });
   };
+
+  function apuntarDeuda(p) {
+    var t = prompt('¿Cuánto cambio le debemos a ' + p.nombre + '? (en euros)', '');
+    if (t == null) return;
+    var n = parseFloat(String(t).replace(',', '.'));
+    if (isNaN(n) || n <= 0) { toast('Escribe una cantidad, por ejemplo 20'); return; }
+    llamar('debeCambio', [p.id, n]).then(function (d) { aplicar(d); toast('⏳ Apuntado: le debemos ' + eur(n)); }, function () { toast('No se pudo. Revisa la conexión.'); });
+  }
+  function cambioDevuelto(p) {
+    if (!confirm('¿Ya le has devuelto ' + eur(p.debe) + ' a ' + p.nombre + '?')) return;
+    llamar('debeCambio', [p.id, 0]).then(function (d) { aplicar(d); toast('✅ Cambio devuelto a ' + p.nombre); }, function () { toast('No se pudo. Revisa la conexión.'); });
+  }
+  $('rDebSpan').onclick = function () { var b = document.querySelector('.filtros button[data-f=debe]'); if (b) b.click(); };
 
   function deshacerPago(p) {
     if (!confirm('¿Quitar el pago de ' + p.nombre + '?' + (p.grupo ? '\n(Solo se quita a esta persona: ' + p.grupo + ')' : ''))) return;
